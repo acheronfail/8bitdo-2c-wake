@@ -1,0 +1,21 @@
+# Per-receiver flash, generated firmware and bench logs
+*.bin
+*.bin.*
+*.rom
+*.img
+*.hex
+*.dump
+*.bak
+*.log
+*.jsonl
+*.zip
+*.tar*
+backups/
+build/
+private/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
