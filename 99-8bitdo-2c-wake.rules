@@ -1,0 +1,4 @@
+# Ultimate 2C Wireless with USB wake support, idle (301c) or gamepad (310a).
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", \
+  ATTR{idVendor}=="2dc8", ATTR{idProduct}=="301c|310a", \
+  ATTR{bmAttributes}=="a0", ATTR{power/wakeup}="enabled"

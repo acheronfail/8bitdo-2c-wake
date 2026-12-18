@@ -31,11 +31,11 @@ Port       Mode       USB wake         Firmware
 5-1        idle       enabled          Wake v2 (1.00)
 ```
 
-Stock, v2 and v3 all report 1.00, so `just status` identifies the firmware by its SHA-256 hash. If wake is `disabled`, Linux has switched it off for that port.
+Stock, v2 and v3 all report 1.00, so `just status` identifies the firmware by its SHA-256 hash. If wake is `disabled`, [enable USB wake](#enable-usb-wake) on the PC. If it says `unsupported`, the receiver does not advertise USB wake.
 
 ## Install
 
-Turn off the controller and plug in **one receiver at a time**. Use a unique backup filename for each receiver. Keep a private copy of the original backup, which contains pairing and calibration data.
+For firmware changes, turn off the controller and plug in **one receiver at a time**. Use a unique backup filename for each receiver. Keep a private copy of the original backup, which contains pairing and calibration data.
 
 1. **Install v2 from stock.** The backup command compares two full reads. The flash command builds and tests v2 before writing.
 
@@ -50,11 +50,22 @@ Turn off the controller and plug in **one receiver at a time**. Use a unique bac
    just upgrade-v3 pad1.bin
    ```
 
-3. **Enable USB wake** on the PC you want to wake. This uses `sudo` and applies to the current port until reboot. Repeat after rebooting or moving the receiver.
+3. **[Enable USB wake](#enable-usb-wake)** once on the PC you want to wake.
 
-   ```sh
-   just enable-wake
-   ```
+## Enable USB wake
+
+Plug in all your receivers and turn off the controllers. Run these commands once on the PC you want to wake.
+
+```sh
+just install-udev
+just status
+```
+
+Check that each patched receiver shows `enabled`. The installer uses `sudo` to load [a udev rule](99-8bitdo-2c-wake.rules) that applies immediately and after every reboot. It covers all ports in both idle and gamepad modes. The rule checks the USB IDs and wake capability, skipping stock 1.00 and the updater.
+
+If the PC has no `just`, run `sudo sh install-udev.sh` from the repo. The installer prints each matching port’s wake setting.
+
+To try wake on one port until reboot, connect a single patched receiver and run `just enable-wake` instead.
 
 Once you see `enabled`, turn on the controller, put the PC to sleep and wait 15 seconds. Press Home and allow a few seconds for controls to return.
 
@@ -62,6 +73,15 @@ Once you see `enabled`, turn on the controller, put the PC to sleep and wait 15 
 > After 300 ms of USB suspend, v3 stops replying to normal radio reports so the controller powers down. The receiver keeps listening for Home. USB runtime autosuspend can also trigger this while the PC is awake.
 
 ## Roll back
+
+To remove the persistent wake rule for **all receivers**, run the following on the PC, then reconnect the receivers or reboot to reset their current wake settings.
+
+```sh
+sudo rm /etc/udev/rules.d/99-8bitdo-2c-wake.rules
+sudo udevadm control --reload-rules
+```
+
+### Restore firmware
 
 Turn off the controller and connect only the matching receiver. To go from v3 to stock, run both commands in order.
 

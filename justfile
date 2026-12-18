@@ -32,6 +32,10 @@ upgrade-v3 backup:
 rollback-v3 backup:
     python3 -B receiver.py rollback-v3 --write -- {{quote(backup)}}
 
+# Enable wake on all compatible receivers across ports and reboots (requires sudo).
+install-udev:
+    sudo sh install-udev.sh
+
 # Allow wake on this USB port until reboot (requires sudo).
 enable-wake:
     sudo sh enable-wake.sh
