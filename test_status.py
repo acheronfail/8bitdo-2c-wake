@@ -8,7 +8,7 @@ from unittest.mock import call, patch
 
 import receiver
 import transport as usb
-from firmware import STOCK, WAKE, A, Z
+from firmware import STOCK, WAKE, WAKE_V3, A, Z
 
 
 class StatusTests(unittest.TestCase):
@@ -45,6 +45,18 @@ class StatusTests(unittest.TestCase):
         )
         self.assertRegex(self.output.getvalue(), r"1-2.*unsupported.*Stock 1.00")
         self.assertRegex(self.output.getvalue(), r"5-1.*enabled.*Wake v2")
+
+    def test_distinguish_v2_and_v3(self):
+        self.port("1-2", wake="disabled")
+        self.port("5-1", wake="enabled")
+        with (
+            patch.object(usb, "channel"),
+            patch.object(usb, "readspan"),
+            patch.object(usb, "digest", side_effect=[WAKE_V3, WAKE]),
+        ):
+            receiver.status()
+        self.assertRegex(self.output.getvalue(), "1-2.*disabled.*Wake v3")
+        self.assertRegex(self.output.getvalue(), "5-1.*enabled.*Wake v2")
 
     def test_active_and_updater_are_not_probed(self):
         self.port("5-1", "310a", "disabled")

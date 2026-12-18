@@ -2,7 +2,7 @@
 
 from struct import unpack_from
 
-from wake import IRQ, REQ, TICK, S
+from wake import IRQ, QUIET, REQ, TICK, S
 
 
 def check(image, labels):
@@ -25,7 +25,7 @@ def check(image, labels):
         stack = []
 
         def write(addr, value, size):
-            assert S <= addr < S + 16 or addr in (
+            assert S <= addr < S + (17 if "reply" in labels else 16) or addr in (
                 0x842DEA,
                 0x842DF0,
                 0x80006E,
@@ -82,6 +82,8 @@ def check(image, labels):
                 dest = pos + 4 + ((ins & 1023) - (ins & 1024)) * 4096 + (nxt & 2047) * 2
                 pc += 2
                 assert dest in [
+                    0x9E8,
+                    0xAD0,
                     0x8418,
                     0x9924,
                     0xA8F8,
@@ -203,3 +205,64 @@ def check(image, labels):
     print(
         "Feature, status, reset, idle, 126 malformed/other requests and 60 suspend scenarios passed"
     )
+    if "reply" not in labels:
+        return
+
+    def radio(home, expected):
+        put(0x843009, 2 if home else 0)
+        count = len(seen)
+        execute("reply")
+        assert len(seen) == count + 1 and seen[-1][0] == expected
+
+    ack, listen = 0x9E8, 0xAD0
+    for armed in [False, True]:
+        for held in [False, True]:
+            for start in (0, 268400):
+                put(S + QUIET, 1)
+                execute("init")
+                if armed:
+                    setup(0x10300)
+                seen.clear()
+                put(IRQ, 0, 4)
+                radio(held, ack)
+                poll(start, held)
+                put(IRQ, 8, 4)
+                poll(start)
+                poll(start + 299, held)
+                radio(held, ack)
+                poll(start + 300, held)
+                radio(held, listen)
+                poll(start + 1000, held)
+                # Crossing a complete 32-bit tick period cannot undo silence.
+                poll(start + 268450)
+                radio(held, listen)
+                assert not [x for x in seen if x[0] == "resume"]
+                execute("mode2")
+                poll(start + 270000)
+                radio(True, ack if armed else listen)
+                poll(start + 270001, True)
+                assert [v for k, v in seen if k == "resume"] == (
+                    [95, 31] if armed else []
+                )
+                radio(False, ack if armed else listen)
+                put(IRQ, 0, 4)
+                poll(start + 270002)
+                radio(False, ack)
+
+    execute("init")
+    setup(0x10300)
+    put(IRQ, 8, 4)
+    poll(0)
+    poll(350)
+    radio(False, listen)
+    execute("reset")
+    radio(False, ack)
+    put(IRQ, 0, 4)
+    poll(400)
+    put(IRQ, 8, 4)
+    poll(450)
+    poll(550)
+    put(IRQ, 0, 4)
+    poll(560)
+    radio(False, ack)
+    print("V3 radio reply, Home, disconnect, timer wrap, reset and short suspend passed")

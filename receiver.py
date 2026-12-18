@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import transport as usb
-from firmware import SIZE, STOCK, WAKE, A, Z, build, validate
+from firmware import SIZE, STOCK, WAKE, WAKE_V3, A, Z, build, validate
 
 
 def status():
@@ -35,9 +35,11 @@ def status():
                 with usb.channel(port, pid, limit=1, quiet=True) as fd:
                     bank = usb.readspan(fd, usb.readapp, A, Z - A)
                 signature = usb.digest(bank)
-                firmware = {STOCK: "Stock 1.00", WAKE: "Wake v2 (1.00)"}.get(
-                    signature, f"Unknown (SHA-256 {signature[:12]}…)"
-                )
+                firmware = {
+                    STOCK: "Stock 1.00",
+                    WAKE: "Wake v2 (1.00)",
+                    WAKE_V3: "Wake v3 (1.00)",
+                }.get(signature, f"Unknown (SHA-256 {signature[:12]}…)")
             elif pid == "310a":
                 firmware = "Turn off the controller and retry"
             else:
@@ -78,9 +80,19 @@ def backup(path):
     print("Compatible stock firmware. Keep this backup with this receiver.")
 
 
-def install(stock, restore):
-    wake = build(stock)
-    source, goal = (wake, stock) if restore else (stock, wake)
+def images(stock, action):
+    v2 = build(stock)
+    if action == "flash":
+        return stock, v2
+    if action == "restore":
+        return v2, stock
+    usb.require(action in ("upgrade-v3", "rollback-v3"), "unknown transition")
+    v3 = build(stock, auto_off=True)
+    return (v2, v3) if action == "upgrade-v3" else (v3, v2)
+
+
+def install(stock, action):
+    source, goal = images(stock, action)
     port = usb.find_port({"301c", "3208"})
     if usb.attr(port / "idProduct") == "301c":
         usb.enter(port, source)
@@ -97,6 +109,9 @@ def main():
     for name, description in [
         ("backup", "read the idle receiver twice into a new file"),
         ("build", "check a factory backup and create a .wake.bin image offline"),
+        ("build-v3", "build the experimental automatic shutdown image offline"),
+        ("upgrade-v3", "upgrade a matching v2 receiver to v3"),
+        ("rollback-v3", "return a matching v3 receiver to v2"),
         ("flash", "rebuild from a factory backup and install wake revision 2"),
         ("restore", "restore a matching receiver from wake revision 2 to stock"),
     ]:
@@ -104,7 +119,7 @@ def main():
         sub.add_argument(
             "backup", type=Path, help="factory backup path for this receiver"
         )
-        if name in ("flash", "restore"):
+        if name in ("flash", "restore", "upgrade-v3", "rollback-v3"):
             sub.add_argument(
                 "--write",
                 action="store_true",
@@ -120,8 +135,10 @@ def main():
     stock = args.backup.read_bytes()
     if args.action == "build":
         save(args.backup.with_suffix(".wake.bin"), build(stock))
+    elif args.action == "build-v3":
+        save(args.backup.with_suffix(".wake-v3.bin"), build(stock, auto_off=True))
     else:
-        install(stock, args.action == "restore")
+        install(stock, args.action)
 
 
 if __name__ == "__main__":
