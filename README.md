@@ -1,50 +1,60 @@
 # 8BitDo Ultimate 2C Wake
 
-Press **Home** on an Ultimate 2C Wireless controller to wake a sleeping Linux PC through its 2.4 GHz USB receiver.
+Wake your Steam Machine or Linux PC with **Home** on an 8BitDo Ultimate 2C Wireless controller.
 
-Tested on one Steam Machine with a factory **1.00** receiver. Home worked with the controller off or already connected. The D-pad and a radio reconnect left the Machine asleep.
+To prevent unwanted wakeups when the controller disconnects or reconnects, this patch makes the **2.4 GHz USB receiver** request wake only on a fresh Home press.
 
-**Experimental.** A failed flash can brick the receiver. Hardware recovery and suspend current are unverified. The build accepts only the tested bootloader and application. It needs your receiver’s own backup.
+On one Steam Machine, Home worked with the controller off or already connected. The PC stayed asleep through D-pad presses, a radio reconnect and the controller’s automatic shutoff.
+
+## Before you start
+
+- **Experimental.** A failed flash can brick the receiver. Hardware recovery and power draw during sleep are unverified.
+- Tested with receiver firmware **1.00**. The tool rejects unfamiliar bootloaders and applications.
+- Use Linux with Python 3.10+, [just](https://github.com/casey/just) and read/write access to the receiver’s `hidraw` device in both normal and updater modes.
 
 ## Flash one receiver
 
-Use Linux with Python 3.10+ and read/write access to the receiver’s `hidraw` device in both normal and updater modes. Run these commands from the repo on the computer holding the receiver.
+Turn off the controller and plug in one receiver. Run `just` in the repo on that computer to list all commands.
 
-1. **Back up.** Turn the controller off. Plug in just one 2C receiver. Give each receiver a different filename and keep a private copy of its backup.
-
-   ```sh
-   python3 receiver.py backup pad1.bin
-   python3 receiver.py build pad1.bin
-   ```
-
-   The tool compares two full reads. The offline build runs the firmware tests and writes `pad1.wake.bin`. Both files contain device-specific data.
-
-2. **Flash.** Keep power connected and prevent sleep until you see `running bank verified`. The command rebuilds from the **original backup**, checks the entire receiver before erasing, and writes only the application bank.
+1. **Back up the receiver.** Use a different filename for each receiver. Store a private copy somewhere safe.
 
    ```sh
-   python3 receiver.py flash pad1.bin --write
+   just backup pad1.bin
    ```
 
-3. **Enable wake** on the Linux PC you want to wake. Keep the receiver in this port. Run the helper again after reboot or changing ports.
+2. **Flash from the original backup.** This builds and tests the patch, checks the receiver against its backup and writes only the application. Keep USB power connected and the PC awake until you see `running bank verified`.
 
    ```sh
-   sudo sh enable-wake.sh
+   just flash pad1.bin
    ```
 
-   Look for `enabled`. Put the PC to sleep, wait 15 seconds, then press Home. Allow a few seconds for controls to return.
+3. **Enable wake** on the PC you want to wake. Repeat after a reboot or a change of USB port.
+
+   ```sh
+   just enable-wake
+   ```
+
+   Once you see `enabled`, put the PC to sleep, wait 15 seconds and press Home. Allow a few seconds for controls to return.
 
 ## Restore stock
 
-Turn the controller off and connect only the matching receiver running this patch.
+Turn off the controller and connect only the matching patched receiver.
 
 ```sh
-python3 receiver.py restore pad1.bin --write
+just restore pad1.bin
 ```
 
 Restore requires an exact match. If a write fails, keep the receiver powered and save the error. A partial write needs separate recovery.
 
-## Development
+## Offline commands
 
-Run `python3 -m unittest` for offline tests with simulated flash. [wake.py](wake.py) emits the TC32 patch. [exercise.py](exercise.py) checks USB requests and suspend behaviour during each build.
+- `just build pad1.bin` builds and tests `pad1.wake.bin` without touching USB. Both files contain private receiver data.
+- `just test` runs the tests with simulated flash memory.
 
-Thanks to the [Ultimate 2C Toolkit](https://github.com/arithon-f/8bitdo-ultimate-2c-toolkit/blob/3db6943097d5dde54fec1670d11e3f38d5cb73ff/u2c_customfw/ops/dongle.py) for documenting the receiver updater protocol.
+## Thanks
+
+- [Ultimate 2C Toolkit](https://github.com/arithon-f/8bitdo-ultimate-2c-toolkit) for the receiver backup and update protocol.
+- [8BitDo 2C reverse-engineering workbench](https://github.com/jgus-org/8bitdo-2c-re-flake) for the stock firmware references and checksums.
+- [OpenTC32](https://github.com/HackSucks/OpenTC32) for the processor instruction reference.
+- [Telink platform SDK](https://github.com/telink-semi/tc_platform_sdk) for the USB register definitions.
+- [Linux xpad driver](https://github.com/torvalds/linux/blob/master/drivers/input/joystick/xpad.c) for the Guide button mapping.
