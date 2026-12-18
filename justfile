@@ -1,6 +1,10 @@
 _default:
     @just --list --unsorted
 
+# Identify all idle receivers and show USB wake support and host settings.
+status:
+    @python3 -B receiver.py status
+
 # Read the receiver twice and save a new private factory backup.
 backup file:
     python3 -B receiver.py backup -- {{quote(file)}}

@@ -6,7 +6,48 @@ import sys
 from pathlib import Path
 
 import transport as usb
-from firmware import SIZE, build, validate
+from firmware import SIZE, STOCK, WAKE, A, Z, build, validate
+
+
+def status():
+    """Identify each idle application without entering the updater or reading unit data."""
+    ports = usb.receiver_ports()
+    if not ports:
+        print("No 8BitDo receivers found.")
+        return
+
+    print(f"{'Port':<10} {'Mode':<10} {'USB wake':<16} Firmware")
+    failed = False
+    for port in ports:
+        mode, wake = "unknown", "unknown"
+        try:
+            pid = usb.attr(port / "idProduct")
+            mode = {"301c": "idle", "310a": "gamepad", "3208": "updater"}.get(pid, "?")
+            if not int(usb.attr(port / "bmAttributes"), 16) & 0x20:
+                wake = "unsupported"
+            else:
+                try:
+                    wake = usb.attr(port / "power/wakeup") or "capable"
+                except FileNotFoundError:
+                    wake = "capable"
+
+            if pid == "301c":
+                with usb.channel(port, pid, limit=1, quiet=True) as fd:
+                    bank = usb.readspan(fd, usb.readapp, A, Z - A)
+                signature = usb.digest(bank)
+                firmware = {STOCK: "Stock 1.00", WAKE: "Wake v2 (1.00)"}.get(
+                    signature, f"Unknown (SHA-256 {signature[:12]}…)"
+                )
+            elif pid == "310a":
+                firmware = "Turn off the controller and retry"
+            else:
+                firmware = "Unchecked (requires idle mode)"
+        except (OSError, RuntimeError, ValueError) as exc:
+            failed = True
+            firmware = f"Unreadable: {exc}"
+        print(f"{port.name:<10} {mode:<10} {wake:<16} {firmware}", flush=True)
+    if failed:
+        raise SystemExit(1)
 
 
 def save(path, data):
@@ -52,6 +93,7 @@ def install(stock, restore):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("status", help="show firmware and USB wake state for each receiver")
     for name, description in [
         ("backup", "read the idle receiver twice into a new file"),
         ("build", "check a factory backup and create a .wake.bin image offline"),
@@ -70,6 +112,8 @@ def main():
                 help="allow erasing and rewriting the application bank",
             )
     args = parser.parse_args()
+    if args.action == "status":
+        return status()
     if args.action == "backup":
         backup(args.backup)
         return

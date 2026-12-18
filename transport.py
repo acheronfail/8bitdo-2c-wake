@@ -29,7 +29,7 @@ start = time.monotonic()
 USB = Path("/sys/bus/usb/devices")
 
 
-def find_port(allowed):
+def receiver_ports():
     matches = []
     for path in USB.iterdir():
         if ":" in path.name:
@@ -43,6 +43,11 @@ def find_port(allowed):
                 matches.append(path)
         except FileNotFoundError:
             continue
+    return sorted(matches)
+
+
+def find_port(allowed):
+    matches = receiver_ports()
     require(
         len(matches) == 1,
         "Connect exactly one receiver and disconnect any other 8BitDo updaters",
@@ -81,7 +86,7 @@ def locate(port, pid):
 
 
 @contextmanager
-def channel(port, pid, limit=10):
+def channel(port, pid, limit=10, *, quiet=False):
     t = time.monotonic() + limit
     while time.monotonic() < t:
         item = locate(port, pid)
@@ -89,6 +94,8 @@ def channel(port, pid, limit=10):
             break
         time.sleep(0.08)
     else:
+        if quiet:
+            raise RuntimeError("Check hidraw permissions or reconnect the receiver")
         log(
             "USB state",
             [
@@ -106,7 +113,8 @@ def channel(port, pid, limit=10):
     fd = os.open(node, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
     try:
         require(locate(port, pid) == item, "re-enumerated")
-        log(port.name, pid, dev.name, node)
+        if not quiet:
+            log(port.name, pid, dev.name, node)
         time.sleep(0.25)
         yield fd
     finally:

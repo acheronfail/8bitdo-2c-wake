@@ -12,6 +12,18 @@ On one Steam Machine, Home worked with the controller off or already connected. 
 - Tested with receiver firmware **1.00**. The tool rejects unfamiliar bootloaders and applications.
 - Use Linux with Python 3.10+, [just](https://github.com/casey/just) and read/write access to the receiver’s `hidraw` device in both normal and updater modes.
 
+## Check your receivers
+
+Turn off the controllers and run `just status`. You can leave multiple receivers plugged in.
+
+```text
+Port       Mode       USB wake         Firmware
+1-2        idle       unsupported      Stock 1.00
+5-1        idle       enabled          Wake v2 (1.00)
+```
+
+The check reads the application and compares its SHA-256 with known builds. Both builds report version 1.00. If wake is `disabled`, the receiver supports it but Linux has it switched off.
+
 ## Flash one receiver
 
 Turn off the controller and plug in one receiver. Run `just` in the repo on that computer to list all commands.
