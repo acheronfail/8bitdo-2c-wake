@@ -13,24 +13,10 @@ backup file:
 build backup:
     python3 -B receiver.py build -- {{quote(backup)}}
 
-# Rebuild from the factory backup and write the matching receiver.
+# Install Wake directly on the matching stock receiver.
 [confirm("Flash the receiver? Keep the controller off and USB power connected. [y/N]")]
 flash backup:
     python3 -B receiver.py flash --write -- {{quote(backup)}}
-
-# Test and build the experimental auto-off firmware offline.
-build-v3 backup:
-    python3 -B receiver.py build-v3 -- {{quote(backup)}}
-
-# Upgrade a v2 receiver to experimental v3 using its factory backup.
-[confirm("Write experimental v3 to the connected v2 receiver? [y/N]")]
-upgrade-v3 backup:
-    python3 -B receiver.py upgrade-v3 --write -- {{quote(backup)}}
-
-# Return a v3 receiver to v2 using its factory backup.
-[confirm("Roll back the connected v3 receiver to v2? [y/N]")]
-rollback-v3 backup:
-    python3 -B receiver.py rollback-v3 --write -- {{quote(backup)}}
 
 # Enable wake on all compatible receivers across ports and reboots (requires sudo).
 install-udev:
@@ -40,7 +26,7 @@ install-udev:
 enable-wake:
     sudo sh enable-wake.sh
 
-# Restore a matching v2 receiver to stock. Roll v3 back to v2 first.
+# Restore the matching Wake receiver to stock.
 [confirm("Restore stock firmware? Keep the controller off and USB power connected. [y/N]")]
 restore backup:
     python3 -B receiver.py restore --write -- {{quote(backup)}}

@@ -205,8 +205,6 @@ def check(image, labels):
     print(
         "Feature, status, reset, idle, 126 malformed/other requests and 60 suspend scenarios passed"
     )
-    if "reply" not in labels:
-        return
 
     def radio(home, expected):
         put(0x843009, 2 if home else 0)
@@ -265,4 +263,4 @@ def check(image, labels):
     put(IRQ, 0, 4)
     poll(560)
     radio(False, ack)
-    print("V3 radio reply, Home, disconnect, timer wrap, reset and short suspend passed")
+    print("Radio reply, Home, disconnect, timer wrap, reset and short suspend passed")

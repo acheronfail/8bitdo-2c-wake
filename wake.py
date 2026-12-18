@@ -95,13 +95,13 @@ REQ = 0x842DF4
 TICK = 0x800740
 
 
-# V3 only: +16 is a latch, set after continuous USB suspend and cleared on
+# +16 is a latch, set after continuous USB suspend and cleared on
 # resume. The latched state survives the 32-bit tick wrapping every 268 s.
 QUIET = 16
 QUIET_TICKS = 300 * 16000
 
 
-def make(stock, *, auto_off=False):
+def make(stock):
     im = bytearray(wd(stock))
     p = Code(im)
 
@@ -134,8 +134,7 @@ def make(stock, *, auto_off=False):
         p.sw(2, 1, 1)
         p.sw(2, 1, 2)
         p.sw(2, 1, 3)
-        if auto_off:
-            p.st(2, 1, QUIET)
+        p.st(2, 1, QUIET)
 
     for a in (0xB590, 0xB5D0, 0xB7B0):
         ensure(im[a : a + 2] == b"\x09\x02" and im[a + 7] == 128, "descriptor")
@@ -151,9 +150,8 @@ def make(stock, *, auto_off=False):
     p.mov(2, 0)
     p.st(2, 1)
     p.st(2, 1, 5)
-    if auto_off:
-        p.st(2, 1, QUIET)
-        p.st(2, 1, 3)
+    p.st(2, 1, QUIET)
+    p.st(2, 1, 3)
     p.bl(0xA8F8)
     pop()
     # SETUP phase only. The stock caller has cleared its error flag.
@@ -235,7 +233,7 @@ def make(stock, *, auto_off=False):
         p.j(tag + "later", "ne")
         suspend(tag + "now")
         p.label(tag + "later")
-        if auto_off and mode == 2:
+        if mode == 2:
             # The stock link monitor reports idle after a gap in packets.
             # A new controller startup may already have Home held.
             p.ld(1, 3, QUIET)
@@ -262,20 +260,17 @@ def make(stock, *, auto_off=False):
     suspend("awake")
     p.ld(0, 4, 3)
     p.cmp(0, 0)
-    if auto_off:
-        p.j("begin_suspend", "eq")
-        p.cmp(0, 1)
-        p.j("sample", "ne")
-        p.lw(1, 4, 2)
-        p.emit(0xEA69)  # sub r1,r5,r1
-        p.lit(2, QUIET_TICKS)
-        p.emit(0x0291)
-        p.j("sample", "lo")
-        p.st(0, 4, QUIET)
-        p.j("sample")
-        p.label("begin_suspend")
-    else:
-        p.j("sample", "ne")
+    p.j("begin_suspend", "eq")
+    p.cmp(0, 1)
+    p.j("sample", "ne")
+    p.lw(1, 4, 2)
+    p.emit(0xEA69)  # sub r1,r5,r1
+    p.lit(2, QUIET_TICKS)
+    p.emit(0x0291)
+    p.j("sample", "lo")
+    p.st(0, 4, QUIET)
+    p.j("sample")
+    p.label("begin_suspend")
     p.sw(5, 4, 2)
     p.mov(0, 1)
     p.st(0, 4, 3)
@@ -287,8 +282,7 @@ def make(stock, *, auto_off=False):
     p.mov(0, 0)
     p.st(0, 4, 3)
     p.st(0, 4, 5)
-    if auto_off:
-        p.st(0, 4, QUIET)
+    p.st(0, 4, QUIET)
     p.sw(5, 4, 3)
     p.mov(0, 1)
     p.st(0, 4, 6)
@@ -371,8 +365,7 @@ def make(stock, *, auto_off=False):
     p.st(0, 4, 3)
     p.mov(0, 0)
     p.st(0, 4, 5)
-    if auto_off:
-        p.st(0, 4, QUIET)
+    p.st(0, 4, QUIET)
     # Signal resume for 3 ms using the original 16 MHz system tick delay.
     p.lit(4, 0x80006E)
     p.ld(5, 4)
@@ -385,34 +378,33 @@ def make(stock, *, auto_off=False):
     p.label("done")
     p.bl(0xD6C)
     p.emit(0x6D30)
-    if auto_off:
-        # Only the checksum-validated input path calls this site. Pairing
-        # replies use a different call. Leave the ready flag and payload for
-        # the main loop even when rearming RX without a transmission.
-        hook(0x6C36, 0x9E8, "reply")
-        push()
-        p.lit(3, S)
-        p.ld(0, 3, QUIET)
-        p.cmp(0, 1)
-        p.j("ack", "ne")
-        # Answer the first fresh Home report immediately when wake is armed.
-        # Only poll can signal the host, with its usual USB feature checks.
-        p.ld(0, 3)
-        p.cmp(0, 2)
-        p.j("listen", "ne")
-        p.ld(0, 3, 2)
-        p.cmp(0, 0)
-        p.j("listen", "ne")
-        p.lit(1, 0x843009)
-        p.ld(1, 1)
-        p.mov(2, 2)
-        p.emit(0x0211)  # tst r1,r2
-        p.j("listen", "eq")
-        p.label("ack")
-        p.bl(0x9E8)
-        pop()
-        p.label("listen")
-        p.bl(0xAD0)
-        pop()
+    # Only the checksum-validated input path calls this site. Pairing
+    # replies use a different call. Leave the ready flag and payload for
+    # the main loop even when rearming RX without a transmission.
+    hook(0x6C36, 0x9E8, "reply")
+    push()
+    p.lit(3, S)
+    p.ld(0, 3, QUIET)
+    p.cmp(0, 1)
+    p.j("ack", "ne")
+    # Answer the first fresh Home report immediately when wake is armed.
+    # Only poll can signal the host, with its usual USB feature checks.
+    p.ld(0, 3)
+    p.cmp(0, 2)
+    p.j("listen", "ne")
+    p.ld(0, 3, 2)
+    p.cmp(0, 0)
+    p.j("listen", "ne")
+    p.lit(1, 0x843009)
+    p.ld(1, 1)
+    p.mov(2, 2)
+    p.emit(0x0211)  # tst r1,r2
+    p.j("listen", "eq")
+    p.label("ack")
+    p.bl(0x9E8)
+    pop()
+    p.label("listen")
+    p.bl(0xAD0)
+    pop()
     p.finish()
     return bytes(im), p.labels, p.pc

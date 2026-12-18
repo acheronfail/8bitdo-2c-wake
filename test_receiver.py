@@ -50,6 +50,20 @@ class WriterTests(unittest.TestCase):
             self.assertEqual(self.memory, goal)
             self.assertEqual(self.writes[-1], A)
 
+    def test_direct_flash_and_restore(self):
+        with patch.object(receiver, "build", return_value=self.target) as build:
+            for action, expected in [("flash", self.target), ("restore", self.source)]:
+                source, goal = receiver.images(self.source, action)
+                usb.program(None, source, goal)
+                self.assertEqual(self.memory, expected)
+                build.assert_called_with(self.source)
+
+    def test_unknown_transition_stops_before_build(self):
+        with patch.object(receiver, "build") as build:
+            with self.assertRaisesRegex(RuntimeError, "unknown transition"):
+                receiver.images(self.source, "unknown")
+            build.assert_not_called()
+
     def test_mismatch_stops_before_erase(self):
         for offset in (0, A + 500, Z + 1, 0x1E005, 0x1F000):
             with self.subTest(offset=offset):

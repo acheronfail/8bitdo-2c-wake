@@ -1,17 +1,16 @@
 # 8BitDo Ultimate 2C Wake
 
-Press **Home** to wake your Steam Machine or Linux PC. With **Wake v3**, the controller also turns itself off a few seconds after the PC goes to sleep.
+Press **Home** on your 8BitDo Ultimate 2C Wireless to wake a Steam Machine or Linux PC. When the PC sleeps, the controller turns off within a few seconds.
 
-This project patches the **2.4 GHz USB receiver** for the 8BitDo Ultimate 2C Wireless. The controller keeps its original firmware.
+Wake patches the **2.4 GHz USB receiver**. The controller keeps its original firmware.
 
-| Feature | Wake v2 | Wake v3 |
-| --- | :---: | :---: |
-| Wake the PC with a fresh **Home** press | ✓ | ✓ |
-| Ignore D-pad presses and radio reconnects during sleep | ✓ | ✓ |
-| Keep the USB connection when the controller turns off | ✓ | ✓ |
-| Turn off the controller automatically on battery | — | ✓ |
+| While the PC sleeps | Stock 1.00 | Wake v3 |
+| --- | --- | --- |
+| USB remote wake | Unsupported | Fresh **Home** press only |
+| Controller disconnects or reconnects | USB mode change can wake the PC | USB mode stays the same until resume |
+| Controller running on battery | Normal idle timeout | Turns off after a few seconds |
 
-Both versions are experimental. We tested Home wake on a Steam Machine using both the power button and Steam’s Sleep menu to suspend it.
+Wake is experimental. We tested sleep from the power button and Steam’s Sleep menu on a Steam Machine. D-pad presses and radio reconnects alone do not send a wake signal.
 
 ## Before you flash
 
@@ -27,30 +26,22 @@ Turn off the controllers and run `just status` from the repo. Multiple receivers
 
 ```text
 Port       Mode       USB wake         Firmware
-1-2        idle       disabled         Wake v3 (1.00)
-5-1        idle       enabled          Wake v2 (1.00)
+1-2        idle       unsupported      Stock 1.00
+5-1        idle       enabled          Wake v3 (1.00)
 ```
 
-Stock, v2 and v3 all report 1.00, so `just status` identifies the firmware by its SHA-256 hash. If wake is `disabled`, [enable USB wake](#enable-usb-wake) on the PC. If it says `unsupported`, the receiver does not advertise USB wake.
+Stock and Wake both report 1.00, so `just status` identifies the firmware by its SHA-256 hash. If wake is `disabled`, [enable USB wake](#enable-usb-wake) on the PC. If it says `unsupported`, the receiver does not advertise USB wake.
 
 ## Install
 
 For firmware changes, turn off the controller and plug in **one receiver at a time**. Use a unique backup filename for each receiver. Keep a private copy of the original backup, which contains pairing and calibration data.
 
-1. **Install v2 from stock.** The backup command compares two full reads. The flash command builds and tests v2 before writing.
+`just backup` reads the receiver twice and checks that the copies match. `just flash` builds and tests Wake from that backup, then writes it directly to the matching stock receiver.
 
-   ```sh
-   just backup pad1.bin
-   just flash pad1.bin
-   ```
-
-2. **Upgrade v2 to v3** for automatic shutdown. Use the same factory backup. Skip this step to keep the usual controller timeout.
-
-   ```sh
-   just upgrade-v3 pad1.bin
-   ```
-
-3. **[Enable USB wake](#enable-usb-wake)** once on the PC you want to wake.
+```sh
+just backup pad1.bin
+just flash pad1.bin
+```
 
 ## Enable USB wake
 
@@ -70,7 +61,7 @@ To try wake on one port until reboot, connect a single patched receiver and run 
 Once you see `enabled`, turn on the controller, put the PC to sleep and wait 15 seconds. Press Home and allow a few seconds for controls to return.
 
 > [!NOTE]
-> After 300 ms of USB suspend, v3 stops replying to normal radio reports so the controller powers down. The receiver keeps listening for Home. USB runtime autosuspend can also trigger this while the PC is awake.
+> After 300 ms of USB suspend, Wake stops replying to normal radio reports so the controller powers down. The receiver keeps listening for Home. USB runtime autosuspend can also trigger this while the PC is awake.
 
 ## Roll back
 
@@ -83,18 +74,17 @@ sudo udevadm control --reload-rules
 
 ### Restore firmware
 
-Turn off the controller and connect only the matching receiver. To go from v3 to stock, run both commands in order.
+Turn off the controller and connect only the matching receiver. Restore stock directly from its original backup.
 
-| From | To | Command |
-| --- | --- | --- |
-| v3 | v2 | `just rollback-v3 pad1.bin` |
-| v2 | Stock | `just restore pad1.bin` |
+```sh
+just restore pad1.bin
+```
 
 Rollback requires an exact match. If a write fails, keep the receiver powered and save the error. A partial write needs separate recovery.
 
 ## Offline tools
 
-Run `just` to list commands. `just test` runs the tests with simulated flash. To build without USB access, use `just build pad1.bin` for v2 or `just build-v3 pad1.bin` for v3. Keep generated images private.
+Run `just` to list commands. `just test` runs the tests with simulated flash. To build without USB access, run `just build pad1.bin`. Keep generated images private.
 
 ## Thanks
 
